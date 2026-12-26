@@ -1,0 +1,6 @@
+{
+  "name": "Lovetype",
+  "description": "Turn any photo into a warm-toned typographic portrait woven from “I love you” in 61 languages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

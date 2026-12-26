@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lovetype</title>
+<meta name="claude:search" content="Lovetype turns a photo into a text portrait made of “I love you” in many languages. Pick a photo, watch it zoom out from the words, and touch it to reveal colour and see each language. Minimal glass-style design; also known as typographic portrait or micrography.">
+<style>
+:root{--bg:#e9e7f2;--ink:#1d1830;--soft:#4f4968;--glass:rgba(255,255,255,.45);--edge:rgba(255,255,255,.8);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141022;--ink:#f6f3ff;--soft:#bdb6d4;--glass:rgba(255,255,255,.08);--edge:rgba(255,255,255,.17);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141022;--ink:#f6f3ff;--soft:#bdb6d4;--glass:rgba(255,255,255,.08);--edge:rgba(255,255,255,.17);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;display:flex;justify-content:center;padding:18px 14px}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 8% 12%,rgba(255,100,140,.55),transparent 40%),radial-gradient(circle at 96% 45%,rgba(105,115,255,.5),transparent 45%),radial-gradient(circle at 20% 94%,rgba(255,180,90,.45),transparent 42%)}
+main{width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px;text-align:center}
+h1{font-size:1.45rem;font-weight:600;letter-spacing:-.02em}
+p{color:var(--soft);font-size:.88rem}
+.glass{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(22px) saturate(150%);backdrop-filter:blur(22px) saturate(150%)}
+.frame{padding:8px;border-radius:28px}
+#stage{position:relative;margin:auto;border-radius:21px;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#tag{position:absolute;transform:translate(-50%,-100%);pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap;padding:5px 14px;border-radius:99px;font-size:.85rem;color:#fff;background:rgba(20,16,34,.45);border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.bar{display:flex;gap:6px;padding:7px;border-radius:99px}
+button{font:600 .92rem system-ui,sans-serif;border:0;border-radius:99px;padding:12px 18px;background:none;color:var(--ink);cursor:pointer}
+#pick{flex:1;background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+input[type=text],textarea{width:100%;font:16px/1.45 system-ui,sans-serif;color:var(--ink);border-radius:18px;padding:11px 16px;resize:vertical;text-align:center}
+input[type=text]:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Lovetype</h1><p>Your photo, written in “I love you”. Hover or hold to lift the words; rest for 4 seconds to see the name.</p></header>
+  <div class="frame glass"><div id="stage"><canvas id="c" role="img" aria-label="Portrait made of words"></canvas><div id="tag"></div></div></div>
+  <input type="text" id="who" class="glass" maxlength="30" placeholder="Their name" aria-label="Their name">
+  <textarea id="lines" class="glass" rows="3" placeholder="Your lines or lyrics, one per line" aria-label="Your lines or lyrics"></textarea>
+  <div class="bar glass"><button id="pick">Choose photo</button><button id="replay">Replay</button><button id="save" hidden>Save</button></div>
+  <input type="file" id="file" accept="image/*" hidden>
+  <p id="note" aria-live="polite">Your photo stays on this device.</p>
+</main>
+<script>
+const L=`English|I love you
+Spanish|Te amo
+French|Je t’aime
+German|Ich liebe dich
+Italian|Ti amo
+Portuguese|Eu te amo
+Dutch|Ik hou van jou
+Swedish|Jag älskar dig
+Norwegian|Jeg elsker deg
+Danish|Jeg elsker dig
+Icelandic|Ég elska þig
+Finnish|Rakastan sinua
+Estonian|Ma armastan sind
+Latvian|Es tevi mīlu
+Lithuanian|Aš tave myliu
+Polish|Kocham cię
+Czech|Miluji tě
+Slovak|Ľúbim ťa
+Slovene|Ljubim te
+Croatian|Volim te
+Hungarian|Szeretlek
+Romanian|Te iubesc
+Albanian|Të dua
+Greek|Σ’ αγαπώ
+Russian|Я тебя люблю
+Ukrainian|Я тебе кохаю
+Bulgarian|Обичам те
+Turkish|Seni seviyorum
+Armenian|Ես սիրում եմ քեզ
+Georgian|მიყვარხარ
+Hebrew|אני אוהב אותך
+Arabic|أحبك
+Persian|دوستت دارم
+Urdu|مجھے تم سے محبت ہے
+Hindi|मुझे तुमसे प्यार है
+Marathi|माझं तुझ्यावर प्रेम आहे
+Nepali|म तिमीलाई माया गर्छु
+Bengali|আমি তোমাকে ভালোবাসি
+Punjabi|ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ
+Gujarati|હું તને પ્રેમ કરું છું
+Tamil|நான் உன்னைக் காதலிக்கிறேன்
+Telugu|నేను నిన్ను ప్రేమిస్తున్నాను
+Kannada|ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ
+Malayalam|ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു
+Sinhala|මම ඔයාට ආදරෙයි
+Thai|ฉันรักคุณ
+Chinese|我爱你
+Japanese|愛してる
+Korean|사랑해
+Vietnamese|Anh yêu em
+Indonesian|Aku cinta kamu
+Filipino|Mahal kita
+Swahili|Nakupenda
+Zulu|Ngiyakuthanda
+Afrikaans|Ek is lief vir jou
+Welsh|Rwy’n dy garu di
+Irish|Tá grá agam duit
+Hawaiian|Aloha au iā ʻoe
+Esperanto|Mi amas vin
+Catalan|T’estimo
+Basque|Maite zaitut`.split('\n').map(s=>s.split('|'));
+
+const $=id=>document.getElementById(id);
+const mk=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+const cv=$('c'),ctx=cv.getContext('2d'),spot=mk(1,1),sc=spot.getContext('2d');
+const stage=$('stage'),tag=$('tag');
+const W=1400,LH=11,BG='#100c18';
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cam={x:.5,y:.4,z:1},p={x:.5,y:.5,down:false,over:false},light={x:.5,y:.5};
+let H,mono,color,ink,rows,start=0,power=0,rv=0,shown=0,last=0,idleFrom=0;
+const clamp=v=>Math.min(1,Math.max(0,v)),ease=v=>v*v*v*(v*(v*6-15)+10),mix=(a,b,k)=>a+(b-a)*k;
+const touched=()=>{idleFrom=performance.now()};
+
+function build(img){
+  const iw=img.width,ih=img.height,r=Math.min(1.25,Math.max(.66,iw/ih));
+  H=Math.round(W/r);
+  const src=mk(W,H),s=src.getContext('2d',{willReadFrequently:true}),k=Math.max(W/iw,H/ih);
+  s.fillStyle=BG;s.fillRect(0,0,W,H);
+  s.drawImage(img,(W-iw*k)/2,(H-ih*k)/2,iw*k,ih*k);
+  const d=s.getImageData(0,0,W,H),a=d.data,hist=new Array(256).fill(0);
+  for(let i=0;i<a.length;i+=4)hist[(a[i]*.3+a[i+1]*.59+a[i+2]*.11)|0]++;
+  const pct=q=>{let n=0,v=0;while(v<255&&(n+=hist[v])<q*W*H)v++;return v};
+  const lo=pct(.02),span=Math.max(40,pct(.98)-lo);
+  const m=s.createImageData(W,H),b=m.data;
+  for(let i=0;i<a.length;i+=4){
+    const y=a[i]*.3+a[i+1]*.59+a[i+2]*.11,l=Math.min(1,Math.max(0,(y-lo)/span));
+    b[i]=22+233*l;b[i+1]=18+224*l;b[i+2]=26+214*l;b[i+3]=255;
+    for(let c=0;c<3;c++)a[i+c]=(y+(a[i+c]-y)*1.45)*1.12+14;
+  }
+  s.putImageData(d,0,0);
+  const tone=mk(W,H);tone.getContext('2d').putImageData(m,0,0);
+
+  const mask=mk(W,H),t=mask.getContext('2d');
+  t.font='800 11.5px system-ui,sans-serif';t.textBaseline='middle';t.fillStyle='#fff';
+  rows=[];
+  for(let y=0;y<H;y+=LH){
+    const row=[];
+    for(let x=-Math.random()*60;x<W;){
+      const [name,text]=L[Math.random()*L.length|0],end=x+t.measureText(text).width+3;
+      t.fillText(text,x,y+LH/2);
+      row.push([end,name,x]);x=end;
+    }
+    rows.push(row);
+  }
+  const layer=(pic,under)=>{
+    const c=mk(W,H),g=c.getContext('2d');
+    g.drawImage(pic,0,0);
+    g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0);
+    g.globalCompositeOperation='destination-over';
+    g.globalAlpha=under;g.drawImage(pic,0,0);
+    g.globalAlpha=1;g.fillStyle=BG;g.fillRect(0,0,W,H);
+    return c;
+  };
+  mono=layer(tone,.28);color=layer(src,.45);
+  ink=mk(W,H);
+  const n=ink.getContext('2d');
+  n.drawImage(src,0,0);n.globalCompositeOperation='destination-in';n.drawImage(mask,0,0);
+  stage.style.aspectRatio=r;
+  stage.style.width=`min(100%, ${(60*r).toFixed(1)}vh)`;
+  resize();
+  start=performance.now();cam.z=6;rv=0;touched();
+}
+
+function resize(){
+  const d=Math.min(devicePixelRatio||1,2.5),w=Math.round(stage.clientWidth*d),h=Math.round(stage.clientHeight*d);
+  if(w&&h&&(cv.width!==w||cv.height!==h)){cv.width=spot.width=w;cv.height=spot.height=h}
+}
+
+function paint(g,pic,t){
+  const s=cv.width/W*cam.z,ox=cam.x*(W-W/cam.z),oy=cam.y*(H-H/cam.z);
+  g.setTransform(s,0,0,s,-ox*s,-oy*s);
+  for(let y=0;y<H;y+=22){
+    const h=Math.min(23,H-y),dx=calm?0:Math.sin(t*.9+y*.014)*3*power;
+    g.drawImage(pic,0,y,W,h,dx,y,W,h);
+  }
+  g.setTransform(1,0,0,1,0,0);
+}
+
+// words near the touch swell, push apart and slide row by row
+function lens(t,R){
+  const s=cv.width/W*cam.z,ox=cam.x*(W-W/cam.z),oy=cam.y*(H-H/cam.z);
+  const lx=ox+light.x*W/cam.z,ly=oy+light.y*H/cam.z,near=[];
+  ctx.setTransform(s,0,0,s,-ox*s,-oy*s);
+  const shade=ctx.createRadialGradient(lx,ly,0,lx,ly,R);
+  shade.addColorStop(0,`rgba(16,12,24,${.8*power})`);shade.addColorStop(1,'rgba(16,12,24,0)');
+  ctx.fillStyle=shade;ctx.fillRect(lx-R,ly-R,R*2,R*2);
+  const last=Math.min(rows.length-1,(ly+R)/LH|0);
+  for(let r=Math.max(0,(ly-R)/LH|0);r<=last;r++){
+    const cy=r*LH+LH/2;
+    for(const [end,,x] of rows[r]){
+      const from=Math.max(0,x),w=Math.min(W,end)-from,cx=from+w/2;
+      const q=1-Math.hypot(cx-lx,cy-ly)/R;
+      if(q>0&&w>0)near.push([q*q*(3-2*q),from,w,cx,cy,r]);
+    }
+  }
+  near.sort((a,b)=>a[0]-b[0]);
+  for(const [f,x,w,cx,cy,r] of near){
+    const k=f*power,z=1+.7*k,push=1+.28*k;
+    const slide=calm?0:Math.sin(t*1.1+r*1.7)*5*k;
+    ctx.drawImage(ink,x,r*LH,w,LH,lx+(cx-lx)*push+slide-w*z/2,ly+(cy-ly)*push-LH*z/2,w*z,LH*z);
+  }
+  ctx.setTransform(1,0,0,1,0,0);
+}
+
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(now-last)/1000||0);last=now;
+  if(!mono)return;
+  const t=now/1000,active=p.down||p.over,follow=sec=>1-Math.exp(-dt/sec);
+  const intro=clamp((now-start)/4500);
+  // hover strength rises and falls gradually; the light only moves with the pointer
+  if(active&&power<.02){light.x=p.x;light.y=p.y}
+  power+=((active?1:0)-power)*follow(active?.55:.4);
+  if(active){light.x+=(p.x-light.x)*follow(.22);light.y+=(p.y-light.y)*follow(.22)}
+
+  // 4 s of rest after the intro starts a slow zoom to the name
+  const idle=!active&&intro>=1&&now-Math.max(idleFrom,start+4500)>4000;
+  rv=clamp(rv+(idle?dt/4:-dt/1.6));
+  shown=idle?shown+dt:rv?shown:0;
+  const e=ease(rv),hz=calm?1:1+.22*power;
+  let z=hz*Math.pow((calm?1:3.2)/hz,e),x=mix(light.x,.5,e),y=mix(light.y,.4,e);
+  if(intro<1&&!calm){z=Math.pow(6,1-ease(intro));x=.5;y=.4}
+  cam.z+=(z-cam.z)*follow(.18);cam.x+=(x-cam.x)*follow(.18);cam.y+=(y-cam.y)*follow(.18);
+
+  const w=cv.width,h=cv.height;
+  ctx.fillStyle=BG;ctx.fillRect(0,0,w,h);
+  paint(ctx,mono,t);
+  if(power>.005){
+    sc.clearRect(0,0,w,h);
+    paint(sc,color,t);
+    const R=w*.36,lx=light.x*w,ly=light.y*h;
+    const g=sc.createRadialGradient(lx,ly,R*.2,lx,ly,R);
+    g.addColorStop(0,'#000');g.addColorStop(1,'transparent');
+    sc.globalCompositeOperation='destination-in';
+    sc.fillStyle=g;sc.fillRect(0,0,w,h);
+    sc.globalCompositeOperation='source-over';
+    ctx.globalAlpha=power;ctx.drawImage(spot,0,0);ctx.globalAlpha=1;
+    lens(t,W*.22/cam.z);
+  }
+  reveal(w,h);
+
+  let hit;
+  if(active){
+    const hx=cam.x*(W-W/cam.z)+p.x*W/cam.z,hy=cam.y*(H-H/cam.z)+p.y*H/cam.z;
+    hit=(rows[hy/LH|0]||[]).find(i=>i[0]>hx);
+  }
+  if(hit){
+    const sw=stage.clientWidth;
+    tag.textContent=hit[1];
+    tag.style.left=Math.min(sw-60,Math.max(60,p.x*sw))+'px';
+    tag.style.top=Math.max(36,p.y*stage.clientHeight-40)+'px';
+  }
+  tag.style.opacity=hit?1:0;
+}
+
+function reveal(w,h){
+  const a=ease(clamp((rv-.35)/.65));
+  if(!a)return;
+  const name=$('who').value.trim()||'I love you';
+  const list=$('lines').value.split('\n').map(v=>v.trim()).filter(Boolean);
+  ctx.save();
+  ctx.globalAlpha=a*.62;ctx.fillStyle=BG;ctx.fillRect(0,0,w,h);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';
+  const write=(text,y,size,alpha)=>{
+    ctx.font=`700 ${size}px system-ui,sans-serif`;
+    const fit=Math.min(1,w*.88/ctx.measureText(text).width);
+    ctx.font=`700 ${size*fit}px system-ui,sans-serif`;
+    ctx.globalAlpha=a*alpha;ctx.fillText(text,w/2,y);
+  };
+  write(name,h*(list.length?.3:.5),w*.15,1);
+  if(list.length){
+    // each line holds, then glides up to the next, like a lyrics view
+    const pos=Math.max(0,shown-4)/3.6,i=Math.floor(pos),at=i+ease(clamp((pos-i-.72)/.28));
+    for(let n=Math.max(0,i-1);n<=i+2;n++){
+      const d=n-at,near=Math.max(0,1-Math.abs(d));
+      if(d<-1.3||d>2.3)continue;
+      write(list[n%list.length],h*.6+d*w*.11,w*(.05+.018*near),Math.max(0,.3+.7*near-(d<0?-d*.2:0)));
+    }
+  }
+  ctx.restore();
+}
+
+function move(ev){
+  touched();
+  const b=cv.getBoundingClientRect();
+  p.x=Math.min(1,Math.max(0,(ev.clientX-b.left)/b.width));
+  p.y=Math.min(1,Math.max(0,(ev.clientY-b.top)/b.height));
+  p.over=true;
+}
+cv.onpointerdown=ev=>{move(ev);p.down=true;start=-1e9;cv.setPointerCapture(ev.pointerId)};
+cv.onpointermove=move;
+cv.onpointerup=cv.onpointercancel=ev=>{touched();p.down=false;if(ev.pointerType!=='mouse')p.over=false};
+cv.onpointerleave=()=>{touched();p.down=p.over=false};
+$('who').oninput=$('lines').oninput=touched;
+cv.oncontextmenu=ev=>ev.preventDefault();
+
+function sample(){
+  const c=mk(900,1000),g=c.getContext('2d');
+  g.fillStyle='#29224a';g.fillRect(0,0,900,1000);
+  const f=g.createLinearGradient(150,220,750,800);
+  f.addColorStop(0,'#ffd27a');f.addColorStop(.5,'#ff5d7e');f.addColorStop(1,'#a56bff');
+  g.fillStyle=f;g.beginPath();g.moveTo(450,820);
+  g.bezierCurveTo(60,560,90,220,290,220);g.bezierCurveTo(380,220,430,280,450,340);
+  g.bezierCurveTo(470,280,520,220,610,220);g.bezierCurveTo(810,220,840,560,450,820);
+  g.fill();
+  return c;
+}
+
+$('pick').onclick=()=>$('file').click();
+$('replay').onclick=()=>{start=performance.now();cam.z=6;rv=0;touched()};
+$('file').onchange=ev=>{
+  const f=ev.target.files[0];if(!f)return;
+  const fail=()=>{$('note').textContent='That image couldn’t be opened. Try a JPG or PNG.'};
+  const rd=new FileReader();
+  rd.onload=()=>{
+    const im=new Image();
+    im.onload=()=>{build(im);$('note').textContent='Your photo stays on this device.'};
+    im.onerror=fail;im.src=rd.result;
+  };
+  rd.onerror=fail;rd.readAsDataURL(f);
+  ev.target.value='';
+};
+window.claude?.use?.('downloads')?.then(dl=>{
+  if(!dl)return;
+  $('save').hidden=false;
+  $('save').onclick=()=>color.toBlob(async blob=>{
+    try{await dl.save({filename:'lovetype.png',data:blob})}
+    catch(err){$('note').textContent='The image wasn’t saved. Tap Save to try again.'}
+  },'image/png');
+}).catch(()=>{});
+
+new ResizeObserver(resize).observe(stage);
+build(sample());
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
